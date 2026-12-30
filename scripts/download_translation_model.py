@@ -6,10 +6,13 @@ from pathlib import Path
 from huggingface_hub import snapshot_download
 
 MODEL_ID = "Helsinki-NLP/opus-mt-ja-en"
+# Safetensors conversion by Hugging Face's SFconvertbot. The legacy .bin on main
+# cannot be loaded by torch 2.6 or later.
+REVISION = "refs/pr/5"
 ALLOW_PATTERNS = (
     "config.json",
     "generation_config.json",
-    "pytorch_model.bin",
+    "model.safetensors",
     "source.spm",
     "target.spm",
     "tokenizer_config.json",
@@ -24,6 +27,7 @@ def main() -> None:
     args.destination.mkdir(parents=True, exist_ok=True)
     path = snapshot_download(
         repo_id=MODEL_ID,
+        revision=REVISION,
         local_dir=args.destination,
         allow_patterns=list(ALLOW_PATTERNS),
         max_workers=6,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from enum import StrEnum
 from pathlib import Path
@@ -161,13 +162,17 @@ class LocalPromptTranslator:
             return
         from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-        self._tokenizer = AutoTokenizer.from_pretrained(
-            self.model_directory, local_files_only=True
-        )
-        self._model = AutoModelForSeq2SeqLM.from_pretrained(
-            self.model_directory, local_files_only=True
-        )
-        self._model.eval()
+        try:
+            tokenizer = AutoTokenizer.from_pretrained(self.model_directory, local_files_only=True)
+            model = AutoModelForSeq2SeqLM.from_pretrained(
+                self.model_directory, local_files_only=True
+            )
+        except (OSError, ValueError, RuntimeError) as exc:
+            # Keep the app usable: translate() falls back to the keyword dictionary.
+            logging.getLogger(__name__).warning("Translator unavailable: %s", exc)
+            return
+        model.eval()
+        self._tokenizer, self._model = tokenizer, model
 
     def translate(self, text: str) -> str:
         cleaned = text.strip()

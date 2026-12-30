@@ -210,9 +210,9 @@ def _transition_prompt(
     else:
         form_cue = "destination form nearly complete, final origin traces disappearing"
     return (
-        f"{timed_action}, transition progress {round(phase * 100)} percent, "
-        f"{form_cue}, continuous physical metamorphosis, "
-        "one coherent subject, single scene, no split screen, no collage, no watermark"
+        f"{timed_action}, {form_cue}, continuous physical metamorphosis, "
+        "one coherent subject, single scene, stable background, "
+        "no text, no captions, no split screen, no collage, no watermark"
     )
 
 
@@ -481,7 +481,9 @@ class OpenVINOLCMEngine(MotionEngine):
         ) -> np.ndarray:
             rendered = anchor
             if not exact_endpoint:
-                rendered = warp_condition(rendered, action, index, desired)
+                # A→B frames already carry the change; warping them bends the background.
+                if not is_transition:
+                    rendered = warp_condition(rendered, action, index, desired)
                 rendered = brush_warp(
                     rendered,
                     move_mask,
@@ -514,8 +516,9 @@ class OpenVINOLCMEngine(MotionEngine):
                     break
                 phase = index / (desired - 1)
                 eased = phase * phase * (3.0 - 2.0 * phase)
+                # No whole-frame wave warp here: it bent the background in every
+                # in-between frame. The blend alone guides the metamorphosis.
                 condition = Image.blend(base, target, eased)
-                condition = warp_condition(condition, ActionKind.TRANSFORM, index, desired)
                 condition = brush_warp(
                     condition,
                     move_mask,

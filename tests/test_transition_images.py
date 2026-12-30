@@ -48,7 +48,8 @@ def test_same_aspect_b_is_exact_at_the_last_frame() -> None:
 def test_transition_prompt_keeps_the_requested_timed_action() -> None:
     prompt = _transition_prompt("a robot runs fast", ActionKind.RUN, 2, 8)
     assert "full-body running" in prompt
-    assert "transition progress 29 percent" in prompt
+    assert "percent" not in prompt
+    assert "no text" in prompt
     assert "both forms readable in one body" in prompt
 
 
