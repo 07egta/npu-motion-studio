@@ -67,6 +67,12 @@ def _missing_files(directory: Path) -> list[str]:
     return [name for name in required if not (directory / name).is_file()]
 
 
+def _devices() -> tuple[str, str, str]:
+    """Text encoder, denoiser and VAE devices; NMS_DEVICES overrides for benchmarking."""
+    names = tuple(os.environ.get("NMS_DEVICES", "CPU,NPU,GPU").split(","))
+    return names if len(names) == 3 else ("CPU", "NPU", "GPU")
+
+
 def _default_runtime_root() -> Path:
     return Path(__file__).resolve().parents[3] / ".runtime"
 
@@ -301,7 +307,7 @@ class OpenVINOLCMEngine(MotionEngine):
         def build(properties: dict[str, object]) -> object:
             pipeline = pipeline_class(str(self.model_directory))
             pipeline.reshape(1, 512, 512, 1.0)
-            pipeline.compile("CPU", "NPU", "GPU", **properties)
+            pipeline.compile(*_devices(), **properties)
             return pipeline
 
         npu_cache = self.cache_directory / "npu"
