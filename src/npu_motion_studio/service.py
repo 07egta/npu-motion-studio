@@ -10,6 +10,10 @@ from npu_motion_studio.jobs import Job, JobStore
 from npu_motion_studio.scheduler import DeadlineScheduler
 
 
+class JobCancelled(Exception):
+    """Raised from the progress callback to stop a job between two steps."""
+
+
 class GenerationService:
     def __init__(
         self,
@@ -25,6 +29,7 @@ class GenerationService:
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="motion-engine")
         self._preparation: Future[None] | None = None
         self._requests: dict[str, MotionRequest] = {}
+        self._cancelled: set[str] = set()
 
     def prepare_async(self) -> None:
         if self._preparation is None:
@@ -58,7 +63,19 @@ class GenerationService:
             )
         )
         self._requests[job.id] = request
+        # Requests hold multi-megabyte images; drop those the job store has forgotten.
+        for old_id in [key for key in self._requests if self.store.get(key) is None]:
+            del self._requests[old_id]
         self._executor.submit(self._run, job.id, request)
+        return job
+
+    def cancel(self, job_id: str) -> Job:
+        job = self.store.get(job_id)
+        if job is None:
+            raise KeyError(job_id)
+        if job.state in ("queued", "running"):
+            self._cancelled.add(job_id)
+            job = self.store.update(job_id, state="cancelled", message="中止しました")
         return job
 
     def upgrade(self, preview_job_id: str, anchor_count: int | None = None) -> Job:
@@ -81,10 +98,14 @@ class GenerationService:
         return self.submit(upgraded, kind="upgrade", source_job_id=preview_job_id)
 
     def _run(self, job_id: str, request: MotionRequest) -> None:
+        if job_id in self._cancelled:
+            return
         self.store.update(job_id, state="running", message="準備しています")
         scheduler = DeadlineScheduler(self.deadline_seconds)
 
         def progress(stage: str, percent: int, message: str) -> None:
+            if job_id in self._cancelled:
+                raise JobCancelled
             self.store.update(
                 job_id,
                 stage=stage,
@@ -112,6 +133,8 @@ class GenerationService:
                 notes=artifact.notes,
                 upgrade_available=request.is_preview,
             )
+        except JobCancelled:
+            return
         except Exception as exc:  # noqa: BLE001 - job failures are isolated from the web server
             self.store.update(
                 job_id,

@@ -12,6 +12,34 @@ from npu_motion_studio.engines.base import EngineProbe, MotionEngine, ProgressCa
 from npu_motion_studio.scheduler import DeadlineScheduler
 
 
+def _render_images(request: MotionRequest) -> str:
+    """Demo output made from the user's own images: A→B cross-fade, or a slow zoom."""
+    seconds = request.duration_seconds
+
+    def image(url: str, extra: str = "") -> str:
+        return (
+            f'<image href="{html.escape(url)}" width="768" height="432" '
+            f'preserveAspectRatio="xMidYMid meet">{extra}</image>'
+        )
+
+    zoom = (
+        '<animateTransform attributeName="transform" type="scale" '
+        f'values="1;1.08;1" dur="{seconds}s" repeatCount="indefinite"/>'
+    )
+    target = ""
+    if request.target_image_data_url:
+        fade = (
+            '<animate attributeName="opacity" values="0;0;1;1" keyTimes="0;.15;.85;1" '
+            f'dur="{seconds}s" repeatCount="indefinite"/>'
+        )
+        target = image(request.target_image_data_url, fade)
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="432" viewBox="0 0 768 432">'
+        '<rect width="768" height="432" fill="#05070c"/>'
+        f"<g>{image(request.input_image_data_url or '', zoom)}{target}</g></svg>"
+    )
+
+
 class MockMotionEngine(MotionEngine):
     key = "mock"
 
@@ -65,6 +93,8 @@ class MockMotionEngine(MotionEngine):
 
     @staticmethod
     def _render_svg(request: MotionRequest) -> str:
+        if request.input_image_data_url:
+            return _render_images(request)
         safe_prompt = html.escape(request.prompt.strip() or "言葉から生まれる景色")
         digest = hashlib.sha256(f"{request.prompt}:{request.mode}".encode()).digest()
         hue = int.from_bytes(digest[:2], "big") % 360

@@ -46,6 +46,27 @@ REQUIRED_MODEL_FILES = (
 )
 
 
+FLUX_FOLDER_NAME = "FLUX.2-klein-4B-int4-ov"
+FLUX_MODEL_FILES = (
+    "model_index.json",
+    "text_encoder/openvino_model.bin",
+    "transformer/openvino_model.bin",
+    "vae_decoder/openvino_model.bin",
+    "vae_encoder/openvino_model.bin",
+    "tokenizer/openvino_tokenizer.bin",
+)
+
+
+def _is_flux(directory: Path) -> bool:
+    index = directory / "model_index.json"
+    return index.is_file() and "Flux2" in index.read_text(encoding="utf-8")
+
+
+def _missing_files(directory: Path) -> list[str]:
+    required = FLUX_MODEL_FILES if _is_flux(directory) else REQUIRED_MODEL_FILES
+    return [name for name in required if not (directory / name).is_file()]
+
+
 def _default_runtime_root() -> Path:
     return Path(__file__).resolve().parents[3] / ".runtime"
 
@@ -54,6 +75,10 @@ def _model_directory() -> Path:
     configured = os.environ.get("NMS_MODEL_DIRECTORY")
     if configured:
         return Path(configured).expanduser()
+    flux = _default_runtime_root() / "models" / FLUX_FOLDER_NAME
+    wants_flux = os.environ.get("NMS_MODEL", "").lower() != "lcm"
+    if wants_flux and _is_flux(flux) and not _missing_files(flux):
+        return flux
     return _default_runtime_root() / "models" / MODEL_FOLDER_NAME
 
 
@@ -225,15 +250,22 @@ class OpenVINOLCMEngine(MotionEngine):
         self._pipeline_lock = threading.RLock()
         self._image_pipeline = None
         self._text_pipeline = None
+        self._fallback_note: str | None = None
+
+    @property
+    def is_flux(self) -> bool:
+        return _is_flux(self.model_directory)
+
+    @property
+    def model_label(self) -> str:
+        return "FLUX.2 klein 4B" if self.is_flux else "LCM Dreamshaper v7"
 
     @property
     def ready(self) -> bool:
-        return self._image_pipeline is not None and self._text_pipeline is not None
+        return self._image_pipeline is not None
 
     def probe(self) -> EngineProbe:
-        missing = [
-            name for name in REQUIRED_MODEL_FILES if not (self.model_directory / name).is_file()
-        ]
+        missing = _missing_files(self.model_directory)
         if missing:
             return EngineProbe(
                 "NPU + Arc Dynamic Motion",
@@ -265,29 +297,65 @@ class OpenVINOLCMEngine(MotionEngine):
         encode_mp4([blank, blank], warmup_path, fps=16)
         warmup_path.unlink(missing_ok=True)
 
-    def _ensure_pipelines(self) -> tuple[object, object, float]:
+    def _compile(self, pipeline_class: object) -> object:
+        def build(properties: dict[str, object]) -> object:
+            pipeline = pipeline_class(str(self.model_directory))
+            pipeline.reshape(1, 512, 512, 1.0)
+            pipeline.compile("CPU", "NPU", "GPU", **properties)
+            return pipeline
+
+        npu_cache = self.cache_directory / "npu"
+        npu_cache.mkdir(parents=True, exist_ok=True)
+        if not self.is_flux:
+            return build(
+                {
+                    "config": {
+                        "DEVICE_PROPERTIES": {
+                            "CPU": {},
+                            "NPU": {"CACHE_DIR": str(npu_cache)},
+                            "GPU": {},
+                        }
+                    }
+                }
+            )
+        # FLUX.2 adds its own NPU settings; only a plain compile cache is passed in.
+        try:
+            return build({"CACHE_DIR": str(npu_cache)})
+        except RuntimeError:
+            return build({})
+
+    def _ensure_pipelines(self) -> tuple[object, object | None, float]:
+        """Compile the image-to-image pipeline, falling back to LCM if FLUX cannot load."""
         with self._pipeline_lock:
-            if self._image_pipeline is not None and self._text_pipeline is not None:
+            if self._image_pipeline is not None:
                 return self._image_pipeline, self._text_pipeline, 0.0
             import openvino_genai as ov_genai
 
             started = time.perf_counter()
-            image_pipeline = ov_genai.Image2ImagePipeline(str(self.model_directory))
-            image_pipeline.reshape(1, 512, 512, 1.0)
-            npu_cache = self.cache_directory / "npu"
-            npu_cache.mkdir(parents=True, exist_ok=True)
-            config = {
-                "DEVICE_PROPERTIES": {
-                    "CPU": {},
-                    "NPU": {"CACHE_DIR": str(npu_cache)},
-                    "GPU": {},
-                }
-            }
-            image_pipeline.compile("CPU", "NPU", "GPU", config=config)
-            text_pipeline = ov_genai.Text2ImagePipeline(image_pipeline)
+            try:
+                image_pipeline = self._compile(ov_genai.Image2ImagePipeline)
+            except (RuntimeError, MemoryError) as exc:
+                fallback = self.model_directory.parent / MODEL_FOLDER_NAME
+                if not self.is_flux or _missing_files(fallback):
+                    raise
+                reason = str(exc).strip().splitlines()[-1][:200] if str(exc).strip() else "memory"
+                self._fallback_note = f"FLUX.2を読み込めないためLCMを使用: {reason}"
+                self.model_directory = fallback
+                image_pipeline = self._compile(ov_genai.Image2ImagePipeline)
+            if not self.is_flux:
+                self._text_pipeline = ov_genai.Text2ImagePipeline(image_pipeline)
             self._image_pipeline = image_pipeline
-            self._text_pipeline = text_pipeline
-            return image_pipeline, text_pipeline, time.perf_counter() - started
+            return image_pipeline, self._text_pipeline, time.perf_counter() - started
+
+    def _ensure_text_pipeline(self) -> object:
+        # FLUX.2 on the NPU has static shapes that differ between the two modes, so the
+        # text-to-image pipeline is compiled only when someone starts without an image.
+        with self._pipeline_lock:
+            if self._text_pipeline is None:
+                import openvino_genai as ov_genai
+
+                self._text_pipeline = self._compile(ov_genai.Text2ImagePipeline)
+            return self._text_pipeline
 
     def generate(
         self,
@@ -327,13 +395,17 @@ class OpenVINOLCMEngine(MotionEngine):
             notes.append(f"日本語解釈: {translated_prompt}")
 
         progress("image", 7, "NPUとGPUを準備しています")
-        image_pipeline, text_pipeline, compile_seconds = self._ensure_pipelines()
+        image_pipeline, _, compile_seconds = self._ensure_pipelines()
+        flux = self.is_flux
+        notes.append(f"AIモデル: {self.model_label}")
+        if self._fallback_note:
+            notes.append(self._fallback_note)
         if compile_seconds:
             notes.append(f"モデル準備 {compile_seconds:.2f}秒")
 
         desired = request.anchor_count or {"fast": 4, "fun": 8, "wow": 12}[request.mode]
         fps = {"fast": 16, "fun": 24, "wow": 24}[request.mode]
-        inference_steps = {"fast": 4, "fun": 6, "wow": 8}[request.mode]
+        inference_steps = 4 if flux else {"fast": 4, "fun": 6, "wow": 8}[request.mode]
         has_input = bool(request.input_image_data_url)
         strength = strength_for(action, request.mode, has_input_image=has_input)
         crop_box = (0, 0, 512, 512)
@@ -351,7 +423,7 @@ class OpenVINOLCMEngine(MotionEngine):
         else:
             progress("image", 10, "最初の絵をNPUで描いています")
             first_prompt = frame_prompt(translated_prompt, action, 0, desired)
-            tensor = text_pipeline.generate(
+            tensor = self._ensure_text_pipeline().generate(
                 first_prompt,
                 width=512,
                 height=512,
@@ -446,7 +518,10 @@ class OpenVINOLCMEngine(MotionEngine):
                     phase=phase,
                     loop=False,
                 )
-                anchor_strength = _transition_strength(request.mode, phase)
+                # FLUX.2 uses the frame as a reference image and has no strength setting.
+                strength_args = (
+                    {} if flux else {"strength": _transition_strength(request.mode, phase)}
+                )
                 progress(
                     "image",
                     12 + round(56 * index / max(1, desired - 1)),
@@ -458,7 +533,7 @@ class OpenVINOLCMEngine(MotionEngine):
                     width=512,
                     height=512,
                     num_inference_steps=inference_steps,
-                    strength=anchor_strength,
+                    **strength_args,
                     guidance_scale=1.0,
                     rng_seed=seed,
                 )
@@ -500,7 +575,7 @@ class OpenVINOLCMEngine(MotionEngine):
                     width=512,
                     height=512,
                     num_inference_steps=inference_steps,
-                    strength=strength,
+                    **({} if flux else {"strength": strength}),
                     guidance_scale=1.0,
                     rng_seed=seed,
                 )

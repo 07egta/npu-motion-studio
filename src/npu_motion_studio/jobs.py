@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-JobState = Literal["queued", "running", "completed", "failed"]
+JobState = Literal["queued", "running", "completed", "failed", "cancelled"]
 
 
 @dataclass(slots=True)

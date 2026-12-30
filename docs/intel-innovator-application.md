@@ -12,7 +12,7 @@ The current Intel Smartsheet form requires the applicant to confirm that they ar
 - Name: `TODO — your name`
 - Country/region: `Japan`
 - Email: `TODO — your email`
-- GitHub: https://github.com/taichiro20100723-droid/npu-motion-studio
+- GitHub: https://github.com/07egta/npu-motion-studio
 - Project title: `NPU AI Video`
 - Primary hardware: `Intel Core Ultra 7 258V / Intel AI Boost NPU / Intel Arc 140V GPU`
 
@@ -104,13 +104,13 @@ The next milestones are better hand/face consistency, stronger subject masks for
 
 ## Links to include
 
-- Repository: https://github.com/taichiro20100723-droid/npu-motion-studio
-- Japanese README: https://github.com/taichiro20100723-droid/npu-motion-studio/blob/main/README.ja.md
-- English README: https://github.com/taichiro20100723-droid/npu-motion-studio/blob/main/README.md
-- Architecture: https://github.com/taichiro20100723-droid/npu-motion-studio/blob/main/docs/architecture.md
-- Benchmarks: https://github.com/taichiro20100723-droid/npu-motion-studio/blob/main/docs/benchmarks.md
-- A→B sample video: https://github.com/taichiro20100723-droid/npu-motion-studio/blob/main/examples/robot-to-dog/robot-to-dog.mp4
-- Fast preview sample: https://github.com/taichiro20100723-droid/npu-motion-studio/blob/main/examples/robot-to-dog/robot-to-dog.gif
+- Repository: https://github.com/07egta/npu-motion-studio
+- Japanese README: https://github.com/07egta/npu-motion-studio/blob/main/README.ja.md
+- English README: https://github.com/07egta/npu-motion-studio/blob/main/README.md
+- Architecture: https://github.com/07egta/npu-motion-studio/blob/main/docs/architecture.md
+- Benchmarks: https://github.com/07egta/npu-motion-studio/blob/main/docs/benchmarks.md
+- A→B sample video: https://github.com/07egta/npu-motion-studio/blob/main/examples/robot-to-dog/robot-to-dog.mp4
+- Fast preview sample: https://github.com/07egta/npu-motion-studio/blob/main/examples/robot-to-dog/robot-to-dog.gif
 
 ## Intel disclosure wording
 

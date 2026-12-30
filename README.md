@@ -7,10 +7,10 @@
 [![Windows](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11)](https://www.microsoft.com/windows/)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![OpenVINO](https://img.shields.io/badge/OpenVINO-2025.4-5C2D91)](https://github.com/openvinotoolkit/openvino)
-[![CI](https://github.com/taichiro20100723-droid/npu-motion-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/taichiro20100723-droid/npu-motion-studio/actions/workflows/ci.yml)
+[![CI](https://github.com/07egta/npu-motion-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/07egta/npu-motion-studio/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/code-MIT-4ce3d9)](LICENSE)
 
-[Download releases](https://github.com/taichiro20100723-droid/npu-motion-studio/releases) · [日本語](README.ja.md) · [Architecture](docs/architecture.md) · [Benchmarks](docs/benchmarks.md)
+[Download releases](https://github.com/07egta/npu-motion-studio/releases) · [日本語](README.ja.md) · [Architecture](docs/architecture.md) · [Benchmarks](docs/benchmarks.md)
 
 </div>
 
@@ -27,6 +27,10 @@ If this is the kind of demo you want to see more of, **⭐ star the repository a
 Most image-to-video tools animate one still. NPU AI Video is built for the moment people want to replay and share: **robot → dog, sketch → product, ruin → city, letters → alien glyphs**. Pick a mode, add a short idea, and press one large button. There is no cloud upload, node graph, account, or server queue.
 
 > This is not a full video-diffusion model. It is a deliberately fast hybrid: prompt-aware NPU keyframes, motion warping, GPU interpolation, and hardware video encoding.
+
+## AI model
+
+The default is **FLUX.2 klein 4B** (OpenVINO INT4, about 4.5 GB). It needs OpenVINO 2026.5+ and Intel NPU driver 32.0.100.5540 or later. If it cannot load, the app falls back to LCM Dreamshaper v7 (force this with `NMS_MODEL=lcm`). Published timings are for LCM; FLUX.2 has not been benchmarked yet. Existing users should run `setup_windows.bat` again.
 
 ## The short version
 

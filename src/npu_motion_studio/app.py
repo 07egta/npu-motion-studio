@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -25,6 +26,8 @@ from npu_motion_studio.service import GenerationService
 
 PACKAGE_DIRECTORY = Path(__file__).resolve().parent
 WEB_DIRECTORY = PACKAGE_DIRECTORY / "web"
+HISTORY_TYPES = {".mp4": "video/mp4", ".svg": "image/svg+xml"}
+HISTORY_NAME = re.compile(r"[0-9a-f]{32}\.(mp4|svg)")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -69,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "status": "ok",
             "engine": resolved.engine,
+            "model": getattr(engine, "model_label", None),
             "engine_ready": service.ready,
             "engine_error": service.preparation_error,
             "deadline_seconds": resolved.deadline_seconds,
@@ -167,6 +171,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return job.public_dict()
+
+    @app.delete("/api/jobs/{job_id}", response_model=JobResponse)
+    def cancel_job(job_id: str) -> dict[str, object]:
+        try:
+            return service.cancel(job_id).public_dict()
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="生成結果が見つかりません") from exc
+
+    @app.get("/api/history")
+    def history() -> list[dict[str, object]]:
+        files = [
+            path
+            for path in resolved.output_directory.glob("*")
+            if path.suffix in HISTORY_TYPES and HISTORY_NAME.fullmatch(path.name)
+        ]
+        files.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+        return [
+            {
+                "url": f"/api/history/{path.name}",
+                "media_type": HISTORY_TYPES[path.suffix],
+                "created": path.stat().st_mtime,
+            }
+            for path in files[:24]
+        ]
+
+    @app.get("/api/history/{name}")
+    def history_file(name: str) -> FileResponse:
+        path = resolved.output_directory / name
+        if not HISTORY_NAME.fullmatch(name) or not path.is_file():
+            raise HTTPException(status_code=404, detail="生成物が見つかりません")
+        return FileResponse(path, media_type=HISTORY_TYPES[path.suffix], filename=name)
 
     @app.get("/api/jobs/{job_id}", response_model=JobResponse)
     def read_job(job_id: str) -> dict[str, object]:

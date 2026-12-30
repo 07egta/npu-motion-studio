@@ -6,7 +6,7 @@ Made something strange with NPU Motion Studio? Post the result so other people c
 
 1. Export a short MP4 or GIF.
 2. Include the A image, B image, prompt, hardware, and generation time.
-3. Open a [Showcase issue](https://github.com/taichiro20100723-droid/npu-motion-studio/issues/new?template=showcase.yml) and attach the result.
+3. Open a [Showcase issue](https://github.com/07egta/npu-motion-studio/issues/new?template=showcase.yml) and attach the result.
 4. Share the issue link on X, Bluesky, Reddit, or your project page.
 
 ## Copy-ready posts
@@ -21,7 +21,7 @@ Made something strange with NPU Motion Studio? Post the result so other people c
 【途中の指示】＿＿＿＿
 
 Intel NPU + Arc GPUで生成。画像はクラウドへ送信しない。
-NPU Motion Studio: https://github.com/taichiro20100723-droid/npu-motion-studio
+NPU Motion Studio: https://github.com/07egta/npu-motion-studio
 ```
 
 ### English
@@ -34,7 +34,7 @@ B: ______
 Prompt: ______
 
 Generated locally with Intel NPU + Arc GPU — no cloud upload.
-NPU Motion Studio: https://github.com/taichiro20100723-droid/npu-motion-studio
+NPU Motion Studio: https://github.com/07egta/npu-motion-studio
 ```
 
 ## Prompts that make good demos

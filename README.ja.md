@@ -7,10 +7,10 @@
 [![Windows](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11)](https://www.microsoft.com/windows/)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![OpenVINO](https://img.shields.io/badge/OpenVINO-2025.4-5C2D91)](https://github.com/openvinotoolkit/openvino)
-[![CI](https://github.com/taichiro20100723-droid/npu-motion-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/taichiro20100723-droid/npu-motion-studio/actions/workflows/ci.yml)
+[![CI](https://github.com/07egta/npu-motion-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/07egta/npu-motion-studio/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/code-MIT-4ce3d9)](LICENSE)
 
-[リリースをダウンロード](https://github.com/taichiro20100723-droid/npu-motion-studio/releases) · [English](README.md) · [設計](docs/architecture.md) · [実測](docs/benchmarks.md)
+[リリースをダウンロード](https://github.com/07egta/npu-motion-studio/releases) · [English](README.md) · [設計](docs/architecture.md) · [実測](docs/benchmarks.md)
 
 </div>
 
@@ -40,7 +40,7 @@
 
 ## 3ステップで始める
 
-1. [Releases](https://github.com/taichiro20100723-droid/npu-motion-studio/releases)からダウンロード、またはこのリポジトリをCloneします。
+1. [Releases](https://github.com/07egta/npu-motion-studio/releases)からダウンロード、またはこのリポジトリをCloneします。
 2. 初回だけ **`setup_windows.bat`** をダブルクリックします。環境・ローカルモデル・補間ツールを準備します。
 3. **`run_windows.bat`** をダブルクリックし、モードを選んで短い動画を作ります。
 
@@ -55,6 +55,10 @@
 - ランタイム、モデル、キャッシュ用に約3GBの空き容量
 
 モデルなしでUIを試せる `mock` エンジンもあります。別のPCで画面やテストを確認するときに使えます。
+
+## AIモデル
+
+標準は **FLUX.2 klein 4B**（OpenVINO INT4、約4.5GB）です。OpenVINO 2026.5以上と最新のIntel NPUドライバー（32.0.100.5540以上）が必要です。読み込めない場合は自動でLCM Dreamshaper v7に戻ります。手動で戻すには環境変数 `NMS_MODEL=lcm` を設定します。下の実測値はLCMのもので、FLUX.2の速度はまだ測っていません。すでにセットアップ済みの人は `setup_windows.bat` をもう一度実行してください。
 
 ## 何を作れる？
 

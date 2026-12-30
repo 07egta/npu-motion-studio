@@ -2,6 +2,8 @@ const $ = (selector) => document.querySelector(selector);
 
 const copy = {
   ja: {
+    cancel: "中止する", historyTitle: "これまで作った動画", demoResult: "お試し表示です（AIは使っていません）",
+    pasteHint: "クリック・ドロップ・Ctrl+V",
     introKicker: "MAKE A LITTLE MOVIE",
     heroLead: "1枚の画像が、", heroAccent: "5秒の物語になる", heroTail: "。",
     introBody: "画像や文字を選び、アイデアを1つ選ぶだけ。まず1本作れます。",
@@ -55,7 +57,7 @@ const copy = {
     requirementsTransition: "あと{count}つ：{items}", requirementsAnimate: "画像か説明を1つ追加", requirementsGlyph: "文字か文字シート画像を1つ追加",
     orTransition: "どんなふうに変わる？", orAnimate: "画像を使うならこちら",
     firstTransition: "A：変化前", firstAnimate: "動かす画像", targetLabel: "B：変化後",
-    clickDrop: "クリックまたはここへドロップ", removeImage: "画像を外す",
+    clickDrop: "クリック・ドロップ・Ctrl+V", removeImage: "画像を外す",
     chooseA: "Aの画像を選ぶ", chooseImage: "画像を選ぶ", chooseB: "Bの画像を選ぶ",
     preparing: "もうすぐ作れます", generateTransition: "A → B の動画を作る",
     generateAnimate: "動画を作る", creating: "動画を作っています",
@@ -88,6 +90,8 @@ const copy = {
     recommended: "おすすめ",
   },
   en: {
+    cancel: "Cancel", historyTitle: "Your videos", demoResult: "Demo preview (no AI used)",
+    pasteHint: "Click, drop, or Ctrl+V",
     introKicker: "MAKE A LITTLE MOVIE",
     heroLead: "Turn one image into", heroAccent: "a little movie", heroTail: ".",
     introBody: "Choose images or text, pick one idea, and make your first clip locally.",
@@ -143,7 +147,7 @@ const copy = {
     requirementsTransition: "{count} more: {items}", requirementsAnimate: "Add an image or a description", requirementsGlyph: "Add text or a character-sheet image",
     orTransition: "How should it change?", orAnimate: "Add an image too",
     firstTransition: "A: start", firstAnimate: "Image to animate", targetLabel: "B: end",
-    clickDrop: "Click or drop an image here", removeImage: "Remove image",
+    clickDrop: "Click, drop, or Ctrl+V", removeImage: "Remove image",
     chooseA: "Choose image A", chooseImage: "Choose an image", chooseB: "Choose image B",
     preparing: "Almost ready", generateTransition: "Create A → B video",
     generateAnimate: "Make the video", creating: "Making your video",
@@ -213,7 +217,7 @@ const state = {
   busy: false, activeJobId: null, engineReady: false, readinessTimer: null,
   pollTimer: null, countdownTimer: null, countdownStartedAt: null,
   currentStage: "analysis", currentJobMessage: "", system: null,
-  resultElapsed: null, resultUnderstood: "", resultJob: null,
+  resultElapsed: null, resultUnderstood: "", resultJob: null, pollFailures: 0, engine: "",
   brushTool: "move", moveMaskCanvas: document.createElement("canvas"),
   lockMaskCanvas: document.createElement("canvas"), brushDrawing: false,
   arrowStart: null, motionVector: {x: 0, y: 0},
@@ -627,7 +631,8 @@ function acceptImage(file, slotName) {
   if (!file || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
     showError(t("invalidImage")); return;
   }
-  if (file.size > 5 * 1024 * 1024) { showError(t("imageTooLarge")); return; }
+  if (file.size > 40 * 1024 * 1024) { showError(t("imageTooLarge")); return; }
+  if (file.size > 5 * 1024 * 1024) { shrinkImage(file, slotName); return; }
   const reader = new FileReader();
   reader.addEventListener("load", () => {
     state[slot.stateKey] = reader.result; slot.preview.src = state[slot.stateKey];
@@ -639,6 +644,19 @@ function acceptImage(file, slotName) {
   });
   reader.addEventListener("error", () => showError(t("readImageError")));
   reader.readAsDataURL(file);
+}
+
+async function shrinkImage(file, slotName) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.92));
+    if (!blob || blob.size > 5 * 1024 * 1024) { showError(t("imageTooLarge")); return; }
+    acceptImage(new File([blob], file.name, {type: blob.type}), slotName);
+  } catch { showError(t("readImageError")); }
 }
 
 function clearImage(slotName) {
@@ -677,6 +695,28 @@ function bindImageSlot(slotName) {
   slot.remove.addEventListener("click", (event) => { event.stopPropagation(); clearImage(slotName); });
 }
 bindImageSlot("start"); bindImageSlot("target");
+
+document.addEventListener("paste", (event) => {
+  const file = [...(event.clipboardData?.files || [])].find((item) => item.type.startsWith("image/"));
+  if (!file || state.busy) return;
+  event.preventDefault();
+  if (state.creationMode === "glyph") acceptGlyphImage(file);
+  else acceptImage(file, state.creationMode === "transition" && state.imageDataUrl ? "target" : "start");
+});
+
+$("#swapImages").addEventListener("click", () => {
+  if (state.busy) return;
+  const values = {start: state.targetImageDataUrl, target: state.imageDataUrl};
+  for (const [name, value] of Object.entries(values)) {
+    const slot = imageSlots[name];
+    clearImage(name);
+    if (!value) continue;
+    state[slot.stateKey] = value; slot.preview.src = value;
+    slot.preview.hidden = false; slot.shade.hidden = false; slot.remove.hidden = false; slot.prompt.hidden = true;
+    if (name === "start") setupBrush(value);
+  }
+  updateRequirements();
+});
 
 function brushContexts() {
   return {
@@ -852,6 +892,7 @@ function renderResultMeta() {
     elements.resultTime.textContent = format(t("completedIn"), {time: state.resultElapsed.toFixed(1)});
     elements.resultNote.textContent = state.resultUnderstood
       ? `${t("promptUnderstood")}: ${state.resultUnderstood}` : t("savedLocal");
+    if (state.engine === "mock") elements.resultNote.textContent = t("demoResult");
   }
 }
 
@@ -880,18 +921,26 @@ async function pollJob(jobId) {
         elements.glyphResultText.hidden = true; elements.glyphResultFont.hidden = true;
         elements.glyphResultExports.hidden = false;
       }
-      setBusy(false); show("resultState"); $("#resultState").focus({preventScroll: true}); return;
+      setBusy(false); show("resultState"); $("#resultState").focus({preventScroll: true});
+      loadHistory(); return;
     }
+    state.pollFailures = 0;
+    if (job.state === "cancelled") return;
     if (job.state === "failed") throw new Error(job.error || t("generationFailed"));
     state.pollTimer = setTimeout(() => pollJob(jobId), 220);
-  } catch (error) { finishWithError(error.message); }
+  } catch (error) {
+    if (state.activeJobId === jobId && error instanceof TypeError && (state.pollFailures += 1) < 10) {
+      state.pollTimer = setTimeout(() => pollJob(jobId), 700); return;
+    }
+    finishWithError(error.message);
+  }
 }
 
 async function loadRuntimeSettings() {
   clearTimeout(state.readinessTimer);
   try {
     const health = await readJson(await fetch("/api/health", {cache: "no-store"}));
-    state.engineReady = health.engine_ready !== false;
+    state.engineReady = health.engine_ready !== false; state.engine = health.engine;
     if (health.engine_error) showError(`${t("genericError")} ${health.engine_error}`);
   } catch { state.engineReady = false; }
   if (!state.busy) setBusy(false);
@@ -949,6 +998,34 @@ elements.prompt.addEventListener("keydown", (event) => {
 });
 $("#remix").addEventListener("click", () => { if (!state.busy) submit(); });
 
+$("#cancelJob").addEventListener("click", async () => {
+  const jobId = state.activeJobId;
+  if (!jobId) return;
+  stopTimers(); state.activeJobId = null; setBusy(false); show("emptyState");
+  await fetch(`/api/jobs/${jobId}`, {method: "DELETE"}).catch(() => {});
+});
+
+async function loadHistory() {
+  try {
+    const items = await readJson(await fetch("/api/history", {cache: "no-store"}));
+    $("#history").hidden = items.length === 0;
+    $("#historyGrid").replaceChildren(...items.map((item) => {
+      const link = document.createElement("a"); link.href = item.url; link.download = "";
+      const video = item.media_type.startsWith("video/");
+      const media = document.createElement(video ? "video" : "img");
+      media.src = item.url;
+      if (video) {
+        media.muted = true; media.loop = true; media.playsInline = true; media.preload = "metadata";
+        link.addEventListener("pointerenter", () => media.play().catch(() => {}));
+        link.addEventListener("pointerleave", () => media.pause());
+      } else media.alt = "";
+      const time = document.createElement("span");
+      time.textContent = new Date(item.created * 1000).toLocaleString(state.language);
+      link.append(media, time); return link;
+    }));
+  } catch { $("#history").hidden = true; }
+}
+
 async function loadSystem() {
   try {
     state.system = await readJson(await fetch("/api/system", {cache: "no-store"})); renderSystem();
@@ -959,4 +1036,4 @@ async function loadSystem() {
 
 applyLanguage("ja"); selectCreationMode("transition");
 updateGlyphPreview();
-Promise.allSettled([loadRuntimeSettings(), loadSystem()]);
+Promise.allSettled([loadRuntimeSettings(), loadSystem(), loadHistory()]);

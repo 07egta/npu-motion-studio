@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="NPU AI Video turns one or two images into short, shareable local AI videos on your Windows PC.">
   <title>NPU AI Video — Make a little movie</title>
-    <link rel="stylesheet" href="/styles.css?v=0.13.0">
+    <link rel="stylesheet" href="/styles.css?v=0.14.0">
 </head>
 <body>
   <main class="shell">
@@ -50,31 +50,6 @@
         </div>
         <div class="hero-visual-meter"><span>ROBOT → SHIBA</span><i><b></b></i><span>LOCAL</span></div>
       </div>
-    </section>
-
-    <section id="inspiration" class="starter-strip" aria-labelledby="starterTitle">
-      <div class="starter-heading">
-        <span class="starter-spark" aria-hidden="true">✦</span>
-        <div><p class="starter-eyebrow" data-i18n="starterEyebrow">POPULAR FIRST TRIES</p><h2 id="starterTitle" data-i18n="starterTitle">迷ったら、まずこの3つ</h2><p data-i18n="starterBody">カードを押すと設定が入ります。画像を選ぶだけで作れます。</p></div>
-      </div>
-      <div id="templateGrid" class="template-grid" role="list" aria-label="Starter ideas">
-        <button class="template-card template-transform" type="button" data-template="robot" aria-pressed="false">
-          <span class="template-art" aria-hidden="true"><i></i><b>→</b><em>●</em></span>
-          <span class="template-copy"><strong data-i18n="starterRobot">ロボット → 柴犬</strong><small data-i18n="starterRobotSub">変身の途中を楽しむ</small></span>
-          <span class="template-arrow" aria-hidden="true">↗</span>
-        </button>
-        <button class="template-card template-animate" type="button" data-template="neon" aria-pressed="false">
-          <span class="template-art" aria-hidden="true"><i></i><b>✦</b><em>◒</em></span>
-          <span class="template-copy"><strong data-i18n="starterNeon">夜の街を走る</strong><small data-i18n="starterNeonSub">1枚からカメラを動かす</small></span>
-          <span class="template-arrow" aria-hidden="true">↗</span>
-        </button>
-        <button class="template-card template-glyph" type="button" data-template="glyph" aria-pressed="false">
-          <span class="template-art" aria-hidden="true"><i>Ƶ</i><b>✧</b><em>Λ</em></span>
-          <span class="template-copy"><strong data-i18n="starterGlyph">文字 → 異星の記号</strong><small data-i18n="starterGlyphSub">文字をシェア素材に</small></span>
-          <span class="template-arrow" aria-hidden="true">↗</span>
-        </button>
-      </div>
-      <p class="starter-note"><span aria-hidden="true">↳</span><span data-i18n="starterNote">カードは設定を入れるだけ。写真は外へ送られません。</span></p>
     </section>
 
     <section id="creator" class="workspace">
@@ -168,7 +143,7 @@
           </div>
 
           <div id="transitionTargetGroup" class="transition-target">
-            <span class="transition-arrow" aria-hidden="true">→</span>
+            <button id="swapImages" class="transition-arrow swap-button" type="button" title="AとBを入れ替える" aria-label="AとBを入れ替える">⇄</button>
             <div class="image-slot">
             <div id="targetDropzone" class="dropzone" tabindex="0" role="button" aria-label="Bの画像を選ぶ" aria-describedby="targetDropHelp">
               <input id="targetImageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
@@ -271,6 +246,7 @@
             <li id="step-encode"><span>4</span><b data-i18n="step4">仕上げる</b></li>
           </ol>
           <p class="working-note" data-i18n="workingNote">品質を優先します。高品質は少し長くかかります。</p>
+          <button id="cancelJob" class="remix" type="button" data-i18n="cancel">中止する</button>
         </div>
 
         <div id="resultState" class="result-state" hidden tabindex="-1">
@@ -292,8 +268,38 @@
       </section>
     </section>
 
+    <section id="inspiration" class="starter-strip" aria-labelledby="starterTitle">
+      <div class="starter-heading">
+        <span class="starter-spark" aria-hidden="true">✦</span>
+        <div><p class="starter-eyebrow" data-i18n="starterEyebrow">POPULAR FIRST TRIES</p><h2 id="starterTitle" data-i18n="starterTitle">迷ったら、まずこの3つ</h2><p data-i18n="starterBody">カードを押すと設定が入ります。画像を選ぶだけで作れます。</p></div>
+      </div>
+      <div id="templateGrid" class="template-grid" role="list" aria-label="Starter ideas">
+        <button class="template-card template-transform" type="button" data-template="robot" aria-pressed="false">
+          <span class="template-art" aria-hidden="true"><i></i><b>→</b><em>●</em></span>
+          <span class="template-copy"><strong data-i18n="starterRobot">ロボット → 柴犬</strong><small data-i18n="starterRobotSub">変身の途中を楽しむ</small></span>
+          <span class="template-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button class="template-card template-animate" type="button" data-template="neon" aria-pressed="false">
+          <span class="template-art" aria-hidden="true"><i></i><b>✦</b><em>◒</em></span>
+          <span class="template-copy"><strong data-i18n="starterNeon">夜の街を走る</strong><small data-i18n="starterNeonSub">1枚からカメラを動かす</small></span>
+          <span class="template-arrow" aria-hidden="true">↗</span>
+        </button>
+        <button class="template-card template-glyph" type="button" data-template="glyph" aria-pressed="false">
+          <span class="template-art" aria-hidden="true"><i>Ƶ</i><b>✧</b><em>Λ</em></span>
+          <span class="template-copy"><strong data-i18n="starterGlyph">文字 → 異星の記号</strong><small data-i18n="starterGlyphSub">文字をシェア素材に</small></span>
+          <span class="template-arrow" aria-hidden="true">↗</span>
+        </button>
+      </div>
+      <p class="starter-note"><span aria-hidden="true">↳</span><span data-i18n="starterNote">カードは設定を入れるだけ。写真は外へ送られません。</span></p>
+    </section>
+
+    <section id="history" class="history" hidden aria-labelledby="historyTitle">
+      <h2 id="historyTitle" data-i18n="historyTitle">これまで作った動画</h2>
+      <div id="historyGrid" class="history-grid"></div>
+    </section>
+
     <footer><span>NPU AI Video — Local Image-to-Video</span><span data-i18n="privacy">入力は外部へ送信しません</span></footer>
   </main>
-    <script src="/app.js?v=0.12.0" defer></script>
+    <script src="/app.js?v=0.14.0" defer></script>
 </body>
 </html>

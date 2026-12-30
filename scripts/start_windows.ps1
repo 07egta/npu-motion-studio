@@ -2,7 +2,6 @@ $ErrorActionPreference = 'Stop'
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $VenvPython = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
-$ModelDirectory = Join-Path $ProjectRoot '.runtime\models\LCM_Dreamshaper_v7-int8-ov'
 $TranslationDirectory = Join-Path $ProjectRoot '.runtime\models\opus-mt-ja-en'
 $RifeDirectory = Join-Path $ProjectRoot '.runtime\tools\rife-ncnn-vulkan'
 
@@ -21,7 +20,6 @@ if (-not (Test-Path -LiteralPath $VenvPython)) {
 }
 
 $env:NMS_ENGINE = 'openvino-lcm'
-$env:NMS_MODEL_DIRECTORY = $ModelDirectory
 $env:NMS_TRANSLATION_MODEL_DIRECTORY = $TranslationDirectory
 $env:NMS_RIFE_DIRECTORY = $RifeDirectory
 $env:NMS_COMPILE_CACHE_DIRECTORY = Join-Path $ProjectRoot '.runtime\compile_cache'

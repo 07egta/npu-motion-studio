@@ -8,10 +8,8 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compile and cache the NPU pipeline once")
-    parser.add_argument("model", type=Path)
     parser.add_argument("cache", type=Path)
     args = parser.parse_args()
-    os.environ["NMS_MODEL_DIRECTORY"] = str(args.model.resolve())
     os.environ["NMS_COMPILE_CACHE_DIRECTORY"] = str(args.cache.resolve())
 
     from npu_motion_studio.engines.openvino_lcm import OpenVINOLCMEngine
