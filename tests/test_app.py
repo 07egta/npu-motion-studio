@@ -26,7 +26,8 @@ def test_health_and_home(tmp_path: Path) -> None:
         assert 'id="seamlessLoop" type="checkbox"' in home.text
         assert 'id="resultVideo" autoplay muted loop controls playsinline' in home.text
         assert 'id="resultImage"' in home.text
-        assert 'name="creationMode" value="transition" checked' in home.text
+        assert 'name="creationMode" value="video" checked' in home.text
+        assert 'name="creationMode" value="transition"' in home.text
         assert 'name="creationMode" value="animate"' in home.text
         assert 'name="creationMode" value="glyph"' in home.text
         assert 'id="glyphEditor"' in home.text
@@ -71,7 +72,7 @@ def test_ui_shows_elapsed_time_and_guards_duplicate_submits(tmp_path: Path) -> N
         assert "if (state.busy) return" in script.text
         assert 'startsWith("video/")' in script.text
         assert 'startsWith("image/")' in script.text
-        assert 'state.creationMode === "transition" ? "transition" : "animate"' in script.text
+        assert '["transition", "video"].includes(state.creationMode)' in script.text
         assert 'state.creationMode === "glyph"' in script.text
         assert (
             'target_image_data_url: state.creationMode === "transition" ? '
@@ -79,7 +80,7 @@ def test_ui_shows_elapsed_time_and_guards_duplicate_submits(tmp_path: Path) -> N
         ) in script.text
         assert "overlay_text" not in script.text
         assert 'applyLanguage("ja")' in script.text
-        assert 'selectCreationMode("transition")' in script.text
+        assert 'selectCreationMode("video")' in script.text
         assert "starterTemplates" in script.text
         assert "applyStarterTemplate" in script.text
         assert "updateRequirements" in script.text

@@ -8,7 +8,7 @@ import subprocess
 import threading
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +17,7 @@ from PIL import Image, ImageFilter, ImageOps
 from npu_motion_studio.domain import MotionArtifact, MotionRequest
 from npu_motion_studio.dynamic_motion import frame_prompt, strength_for, warp_condition
 from npu_motion_studio.engines.base import EngineProbe, MotionEngine, ProgressCallback
+from npu_motion_studio.engines.ltx_video import LTXVideoGenerator, video_model_directory
 from npu_motion_studio.engines.overlap_pipeline import OverlappedRifePipeline
 from npu_motion_studio.engines.rife_vulkan import RifeVulkanInterpolator
 from npu_motion_studio.engines.video_pipeline import (
@@ -253,10 +254,14 @@ class OpenVINOLCMEngine(MotionEngine):
         self.cache_directory = _cache_directory()
         self.translator = LocalPromptTranslator(_translation_directory())
         self.rife = RifeVulkanInterpolator()
+        self.video = LTXVideoGenerator(
+            video_model_directory(_default_runtime_root()), self.cache_directory
+        )
         self._pipeline_lock = threading.RLock()
         self._image_pipeline = None
         self._text_pipeline = None
         self._fallback_note: str | None = None
+        self._prepared = False
 
     @property
     def is_flux(self) -> bool:
@@ -268,7 +273,7 @@ class OpenVINOLCMEngine(MotionEngine):
 
     @property
     def ready(self) -> bool:
-        return self._image_pipeline is not None
+        return self._prepared
 
     def probe(self) -> EngineProbe:
         missing = _missing_files(self.model_directory)
@@ -297,6 +302,7 @@ class OpenVINOLCMEngine(MotionEngine):
 
     def prepare(self) -> None:
         self._ensure_pipelines()
+        self._prepared = True
         self.translator.prepare()
         warmup_path = self.cache_directory / "video-encoder-warmup.mp4"
         blank = np.zeros((512, 512, 3), dtype=np.uint8)
@@ -363,6 +369,27 @@ class OpenVINOLCMEngine(MotionEngine):
                 self._text_pipeline = self._compile(ov_genai.Text2ImagePipeline)
             return self._text_pipeline
 
+    def _generate_video(
+        self,
+        request: MotionRequest,
+        output_directory: Path,
+        progress: ProgressCallback,
+    ) -> MotionArtifact:
+        progress("analysis", 3, "日本語と動作を理解しています")
+        prompt = self.translator.translate(request.prompt, keywords=False) if request.prompt else ""
+        image = None
+        if request.input_image_data_url:
+            prepared = _decode_data_url(request.input_image_data_url)
+            image = prepared.canvas.crop(prepared.crop_box)
+        with self._pipeline_lock:
+            # The still-image models and the video model do not fit in memory together.
+            self._image_pipeline = None
+            self._text_pipeline = None
+        artifact = self.video.generate(request, prompt, image, output_directory, progress)
+        if prompt:
+            return replace(artifact, notes=(*artifact.notes, f"日本語解釈: {prompt}"))
+        return artifact
+
     def generate(
         self,
         request: MotionRequest,
@@ -370,8 +397,12 @@ class OpenVINOLCMEngine(MotionEngine):
         scheduler: DeadlineScheduler,
         progress: ProgressCallback,
     ) -> MotionArtifact:
+        if request.creation_mode == "video":
+            return self._generate_video(request, output_directory, progress)
         import openvino as ov
 
+        # Free the video model before drawing still frames again.
+        self.video.release()
         started = time.monotonic()
         is_transition = request.creation_mode == "transition"
         prompt_source = request.prompt or (

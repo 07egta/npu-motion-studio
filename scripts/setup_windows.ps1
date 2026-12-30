@@ -26,6 +26,11 @@ Write-Host '    Downloading FLUX.2 klein 4B (about 4.5 GB)'
 & $VenvPython (Join-Path $PSScriptRoot 'download_model.py') --flux $FluxDirectory
 if ($LASTEXITCODE -ne 0) { Write-Warning 'FLUX.2 download failed. The app will use the LCM model.' }
 
+Write-Host '    Downloading LTX-Video for real AI video (about 7 GB)'
+$VideoDirectory = Join-Path $ProjectRoot '.runtime\models\LTX-Video-int8-ov'
+& $VenvPython (Join-Path $PSScriptRoot 'download_model.py') --video $VideoDirectory
+if ($LASTEXITCODE -ne 0) { Write-Warning 'Video model download failed. Other modes still work.' }
+
 Write-Host '3/5 Downloading the local Japanese translator'
 & $VenvPython (Join-Path $PSScriptRoot 'download_translation_model.py') $TranslationDirectory
 

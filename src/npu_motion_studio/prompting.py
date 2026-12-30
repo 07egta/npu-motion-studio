@@ -174,7 +174,7 @@ class LocalPromptTranslator:
         model.eval()
         self._tokenizer, self._model = tokenizer, model
 
-    def translate(self, text: str) -> str:
+    def translate(self, text: str, *, keywords: bool = True) -> str:
         cleaned = text.strip()
         if not cleaned:
             return "a strange beautiful futuristic scene"
@@ -199,4 +199,7 @@ class LocalPromptTranslator:
         fallback = fallback_translate(cleaned)
         if not translated:
             return fallback
+        if not keywords:
+            # The video model wants one natural sentence, not extra motion keywords.
+            return translated
         return f"{translated}, {fallback}"

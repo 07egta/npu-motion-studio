@@ -58,7 +58,13 @@
           <legend class="sr-only" data-i18n="creationLegend">何を作る？</legend>
           <div class="creation-modes">
             <label class="creation-mode selected">
-              <input type="radio" name="creationMode" value="transition" checked>
+              <input type="radio" name="creationMode" value="video" checked>
+              <span class="creation-mode-icon" aria-hidden="true">▶</span>
+              <span><strong data-i18n="videoTitle">AI動画</strong><small data-i18n="videoSub">本当に動く。画像か文章から</small></span>
+              <span class="check" aria-hidden="true">✓</span>
+            </label>
+            <label class="creation-mode">
+              <input type="radio" name="creationMode" value="transition">
               <span class="creation-mode-icon" aria-hidden="true">A→B</span>
               <span><strong data-i18n="transitionTitle">A → B 変身</strong><small data-i18n="transitionSub">2枚の画像をつないで変化</small></span>
               <span class="check" aria-hidden="true">✓</span>

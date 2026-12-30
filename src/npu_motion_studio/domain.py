@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 MotionMode = Literal["fast", "fun", "wow"]
-CreationMode = Literal["animate", "transition"]
+CreationMode = Literal["animate", "transition", "video"]
 
 
 @dataclass(frozen=True, slots=True)

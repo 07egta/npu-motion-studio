@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 
 class GenerateRequest(BaseModel):
     prompt: str = Field(default="", max_length=500)
-    creation_mode: Literal["animate", "transition"] = "animate"
+    creation_mode: Literal["animate", "transition", "video"] = "animate"
     mode: Literal["fast", "fun", "wow"] = "fun"
     duration_seconds: float = Field(default=4.0, ge=2.0, le=10.0)
     seamless_loop: bool = True

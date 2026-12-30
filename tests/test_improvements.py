@@ -33,3 +33,13 @@ def test_flux_model_detection(tmp_path: Path) -> None:
     (tmp_path / "model_index.json").write_text('{"_class_name": "Flux2KleinPipeline"}')
     assert _is_flux(tmp_path)
     assert len(_missing_files(tmp_path)) == len(FLUX_MODEL_FILES) - 1
+
+
+def test_video_frames_and_size_follow_model_limits() -> None:
+    from npu_motion_studio.engines.ltx_video import frame_count, frame_size
+
+    assert frame_count(2.0) == 49
+    assert frame_count(10.0) == 121
+    assert frame_size("fun", (1920, 1080)) == (704, 480)
+    assert frame_size("fun", (900, 1600)) == (480, 704)
+    assert frame_size("fast", (512, 512)) == (512, 512)

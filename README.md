@@ -32,6 +32,10 @@ Most image-to-video tools animate one still. NPU AI Video is built for the momen
 
 The default is **FLUX.2 klein 4B** (OpenVINO INT4, about 4.5 GB). It needs OpenVINO 2026.5+ and Intel NPU driver 32.0.100.5540 or later. If it cannot load, the app falls back to LCM Dreamshaper v7 (force this with `NMS_MODEL=lcm`). Published timings are for LCM; FLUX.2 has not been benchmarked yet. Existing users should run `setup_windows.bat` again.
 
+## AI video (real video generation)
+
+The "AI video" mode generates frames with **LTX-Video** (INT8, about 7 GB) instead of joining still images: up to 5 s at 24 fps from one image or text, on the Arc GPU with a CPU fallback (`NMS_VIDEO_DEVICE`). The OpenVINO weights are a community conversion ([Nekodeus/ltx-video-openvino](https://huggingface.co/Nekodeus/ltx-video-openvino), pinned); the [Lightricks/LTX-Video](https://huggingface.co/Lightricks/LTX-Video) licence applies. Large motions can still distort subjects. Speed on real Arc hardware has not been measured. Re-run `setup_windows.bat` to download it.
+
 ## The short version
 
 | You provide | The app creates |

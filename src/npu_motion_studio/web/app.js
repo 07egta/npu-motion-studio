@@ -20,6 +20,10 @@ const copy = {
     creationLegend: "作り方を選ぶ", transitionTitle: "A → B 変身",
     transitionSub: "2枚の画像をつないで変化", animateTitle: "画像を動かす",
     animateSub: "1枚から、カメラや被写体を動かす", shortPrompt: "短い一言でOK",
+    videoTitle: "AI動画", videoSub: "本当に動く。画像か文章から",
+    sceneVideo: "何がどう動く？", sceneVideoHelp: "画像1枚か文章から、AIが動画そのものを作ります（5秒まで・数分かかります）。",
+    emptyVideoTitle: "動画がここに現れます", emptyVideoBody: "画像を選ぶか、動きを文章で書いてください。",
+    promptVideo: "例：柴犬がカメラに向かって歩いてくる。耳がゆれて、カメラは動かない。",
     glyphTitle: "文字を変身", glyphSub: "文字や記号を、不思議に変える",
     glyphSourceTitle: "AIに変化させる文字", glyphSourceHelp: "文字をシートに並べ、変化の途中はNPUが自然に描きます。",
     glyphSourceLabel: "元の文字", glyphStyleTitle: "雰囲気のヒント",
@@ -108,6 +112,10 @@ const copy = {
     creationLegend: "Choose how to create", transitionTitle: "Transform A → B",
     transitionSub: "Connect two images and make a change", animateTitle: "Animate an image",
     animateSub: "Move the camera or the subject", shortPrompt: "A few words are enough",
+    videoTitle: "AI video", videoSub: "Real motion from an image or text",
+    sceneVideo: "What moves, and how?", sceneVideoHelp: "AI generates the video itself from one image or text (up to 5 s, takes minutes).",
+    emptyVideoTitle: "Your video appears here", emptyVideoBody: "Choose an image or describe the motion.",
+    promptVideo: "e.g. A Shiba Inu walks toward the camera, ears bouncing. The camera stays still.",
     glyphTitle: "Morph text", glyphSub: "Turn letters and symbols into something strange",
     glyphSourceTitle: "Text for the AI to transform", glyphSourceHelp: "The NPU receives a character sheet and invents the in-between naturally.",
     glyphSourceLabel: "Source text", glyphStyleTitle: "Mood hint",
@@ -212,7 +220,7 @@ const elements = {
 };
 
 const state = {
-  language: "ja", creationMode: "transition", imageDataUrl: null, targetImageDataUrl: null,
+  language: "ja", creationMode: "video", imageDataUrl: null, targetImageDataUrl: null,
   glyphData: null, glyphSignature: "", glyphImageDataUrl: null, glyphCustomImageDataUrl: null, glyphCustomImageName: "",
   busy: false, activeJobId: null, engineReady: false, readinessTimer: null,
   pollTimer: null, countdownTimer: null, countdownStartedAt: null,
@@ -333,7 +341,7 @@ function updateRequirements() {
       elements.requirementsHint.textContent = format(t("requirementsTransition"), {count: missing.length, items: missing.join(state.language === "ja" ? "・" : " and ")});
       elements.requirementsHint.hidden = false; return;
     }
-  } else if (state.creationMode === "animate" && !state.imageDataUrl && !elements.prompt.value.trim()) {
+  } else if (["animate", "video"].includes(state.creationMode) && !state.imageDataUrl && !elements.prompt.value.trim()) {
     elements.requirementsHint.textContent = t("requirementsAnimate"); elements.requirementsHint.hidden = false; return;
   } else if (state.creationMode === "glyph" && !elements.glyphSource.value.trim() && !state.glyphCustomImageDataUrl) {
     elements.requirementsHint.textContent = t("requirementsGlyph"); elements.requirementsHint.hidden = false; return;
@@ -449,6 +457,7 @@ function selectCreationMode(value) {
   state.creationMode = value;
   const transition = value === "transition";
   const glyph = value === "glyph";
+  const video = value === "video";
   document.querySelectorAll(".creation-mode").forEach((label) => {
     label.classList.toggle("selected", label.querySelector("input").value === value);
   });
@@ -468,7 +477,14 @@ function selectCreationMode(value) {
   elements.orLabel.textContent = transition ? t("orTransition") : t("orAnimate");
   elements.prompt.placeholder = transition ? t("promptTransition") : glyph ? t("glyphPrompt") : t("promptAnimate");
   elements.dropzone.setAttribute("aria-label", transition ? t("chooseA") : t("chooseImage"));
-  elements.loopOption.hidden = transition; elements.seamlessLoop.checked = !transition;
+  const promises = document.querySelector("[data-i18n=\"promise1\"]")?.closest("ul, div");
+  if (promises) promises.hidden = video;
+  if (video) {
+    elements.sceneTitle.textContent = t("sceneVideo"); elements.sceneHelp.textContent = t("sceneVideoHelp");
+    elements.emptyTitle.textContent = t("emptyVideoTitle"); elements.emptyBody.textContent = t("emptyVideoBody");
+    elements.prompt.placeholder = t("promptVideo"); elements.motionBrush.hidden = true;
+  }
+  elements.loopOption.hidden = transition || video; elements.seamlessLoop.checked = !transition && !video;
   if (glyph && (elements.prompt.value === copy.ja.glyphPromptDefault || elements.prompt.value === copy.en.glyphPromptDefault)) {
     elements.prompt.value = "";
   }
@@ -953,7 +969,7 @@ async function submit() {
     showError(t("bothImages"));
     (state.imageDataUrl ? elements.targetDropzone : elements.dropzone).focus(); return;
   }
-  if (state.creationMode === "animate" && !elements.prompt.value.trim() && !state.imageDataUrl) {
+  if (["animate", "video"].includes(state.creationMode) && !elements.prompt.value.trim() && !state.imageDataUrl) {
     showError(t("promptOrImage")); elements.prompt.focus(); return;
   }
   let glyphData = null;
@@ -975,10 +991,10 @@ async function submit() {
       ? t("glyphAutoPrompt") : elements.prompt.value;
     const body = {
       prompt: promptValue, mode: selectedMode,
-      creation_mode: state.creationMode === "transition" ? "transition" : "animate",
+      creation_mode: ["transition", "video"].includes(state.creationMode) ? state.creationMode : "animate",
       glyph_mode: state.creationMode === "glyph",
       duration_seconds: Number(elements.duration.value),
-      seamless_loop: state.creationMode !== "transition" && elements.seamlessLoop.checked,
+      seamless_loop: !["transition", "video"].includes(state.creationMode) && elements.seamlessLoop.checked,
       input_image_data_url: glyphData?.png_data_url || state.imageDataUrl,
       target_image_data_url: state.creationMode === "transition" ? state.targetImageDataUrl : null,
       preview_first: false,
@@ -1034,6 +1050,6 @@ async function loadSystem() {
   }
 }
 
-applyLanguage("ja"); selectCreationMode("transition");
+applyLanguage("ja"); selectCreationMode("video");
 updateGlyphPreview();
 Promise.allSettled([loadRuntimeSettings(), loadSystem(), loadHistory()]);

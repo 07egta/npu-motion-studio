@@ -60,6 +60,16 @@
 
 標準は **FLUX.2 klein 4B**（OpenVINO INT4、約4.5GB）です。OpenVINO 2026.5以上と最新のIntel NPUドライバー（32.0.100.5540以上）が必要です。読み込めない場合は自動でLCM Dreamshaper v7に戻ります。手動で戻すには環境変数 `NMS_MODEL=lcm` を設定します。下の実測値はLCMのもので、FLUX.2の速度はまだ測っていません。すでにセットアップ済みの人は `setup_windows.bat` をもう一度実行してください。
 
+## AI動画（本物の動画生成）
+
+「AI動画」は、静止画をつなぐのではなく、動画生成AI **LTX-Video**（INT8、約7GB）がコマを直接作ります。画像1枚か文章から、最長5秒・24fpsです。Arc GPUで動き、GPUが使えないときはCPUになります（`NMS_VIDEO_DEVICE` で指定）。
+
+- モデルは個人の方がOpenVINO向けに変換したもの（[Nekodeus/ltx-video-openvino](https://huggingface.co/Nekodeus/ltx-video-openvino)、テストした版に固定）。元モデルは [Lightricks/LTX-Video](https://huggingface.co/Lightricks/LTX-Video) で、ライセンスもそちらに従います。
+- 指示文は「誰が、どう動くか、カメラはどうするか」を具体的に書くと安定します。
+- 大きな動きでは形が崩れることがあります。A→Bの変身は今までのモードを使ってください。
+- すでにセットアップ済みの人は `setup_windows.bat` をもう一度実行してください。
+- 実機のArc GPUでの速さは未測定です。
+
 ## 何を作れる？
 
 | モード | 入力 | 向いているもの |
